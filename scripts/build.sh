@@ -11,7 +11,7 @@
 set -euo pipefail
 
 DOCKER_HOST="${DOCKER_HOST:-10.0.0.1}"
-BUILD_CTX="/data/compose/apache-oidc-proxy"
+BUILD_CTX="${BUILD_BASE:-/opt/build}/apache-oidc-proxy"
 IMAGE="apache-oidc-proxy:test"
 CONTAINER="proxy-proxy"
 VLAN_IP="${VLAN_IP:-10.0.0.2}"
