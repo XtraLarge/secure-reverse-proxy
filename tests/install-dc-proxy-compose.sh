@@ -20,7 +20,7 @@ services:
             redis:
                 condition: service_healthy
         networks:
-            proxy-net:
+            your-macvlan-net:
                 ipv4_address: \${IP}
             backend:
         env_file:
@@ -90,9 +90,9 @@ services:
             - backend
 
 networks:
-    proxy-net:
+    your-macvlan-net:
         external: true
-        name: proxy-net
+        name: your-macvlan-net
     backend:
         driver: bridge
         internal: true
