@@ -8,5 +8,6 @@
 # build correct URLs even if the root URL is not explicitly configured there.
 
 RequestHeader set X-Forwarded-Proto "https"
-RequestHeader set X-Forwarded-Host  "%{HTTP_HOST}s"
+# X-Forwarded-Host comes from mod_proxy (ProxyAddHeaders); setting it here too would
+# send the value twice ("host, host").
 ProxyPreserveHost On

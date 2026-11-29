@@ -1203,6 +1203,15 @@ else
 fi
 
 echo ""
+echo "[47] X-Forwarded-Host is left to mod_proxy (no duplicate \"host, host\")"
+if docker run --rm "${BASE_ARGS[@]}" --entrypoint sh "$IMAGE" -c \
+   '! grep -q "RequestHeader set X-Forwarded-Host" /etc/apache2/macro/05-common.conf* && grep -q "RequestHeader unset X-Forwarded-Host" /etc/apache2/macro/05-common.conf*' 2>/dev/null; then
+    pass "[47] macro does not set X-Forwarded-Host itself"
+else
+    fail "[47] macro sets X-Forwarded-Host (backends get it twice)"
+fi
+
+echo ""
 echo "============================================"
 echo "Results: $PASS passed, $FAIL failed"
 echo "============================================"
