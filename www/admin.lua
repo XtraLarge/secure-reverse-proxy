@@ -2576,8 +2576,13 @@ local function kc_create_client(domain, token)
     redirectUris           = (OIDC_CALLBACK_HOST ~= "") and central_redirect_uris(domain)
                              or { "https://*." .. domain .. HTTPS_PORT_SUFFIX .. "/protected" },
     webOrigins             = { "https://*." .. domain .. HTTPS_PORT_SUFFIX },
+    -- Logout targets: logout.<domain> (site logout), toc.<domain> (target of the admin
+    -- pages' logout) and admin.<domain>; plus the admin host the client was created from.
     attributes             = { ["post.logout.redirect.uris"] = "https://logout." .. domain .. HTTPS_PORT_SUFFIX .. "/*"
-                               .. (TOC_DOMAIN ~= "" and ("##https://admin." .. TOC_DOMAIN .. HTTPS_PORT_SUFFIX .. "/*") or "") },
+                               .. "##https://toc." .. domain .. HTTPS_PORT_SUFFIX .. "/*"
+                               .. "##https://admin." .. domain .. HTTPS_PORT_SUFFIX .. "/*"
+                               .. ((TOC_DOMAIN ~= "" and TOC_DOMAIN ~= domain)
+                                   and ("##https://admin." .. TOC_DOMAIN .. HTTPS_PORT_SUFFIX .. "/*") or "") },
   })
   io.open(tmp_b,"w"):write(body):close()
 
