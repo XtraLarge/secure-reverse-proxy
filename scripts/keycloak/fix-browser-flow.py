@@ -21,7 +21,7 @@ Usage:
   fix-browser-flow.py show   <flow>
 
 Environment:
-  KC_BASE      Keycloak base URL (e.g. https://10.10.22.12)
+  KC_BASE      Keycloak base URL (e.g. https://keycloak.internal)
   KC_HOST      optional Host header (when KC_BASE is an IP)
   KC_REALM     realm (default: master)
   KC_ENV_FILE  file with KC_USER=... and KC_PASS=... (admin-cli password grant),
