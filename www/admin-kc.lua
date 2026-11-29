@@ -323,7 +323,9 @@ end
 
 local function topbar(active)
   local toc = TOC_DOMAIN ~= "" and ("https://toc." .. TOC_DOMAIN .. HTTPS_PORT_SUFFIX) or "/"
-  local out = TOC_DOMAIN ~= "" and ("https://logout." .. TOC_DOMAIN .. HTTPS_PORT_SUFFIX) or "/logout"
+  -- Log out through this admin vhost (its own session cookie), like admin.lua does.
+  -- logout.<domain> only ended the site session; the admin session stayed logged in.
+  local out = "/protected?logout=" .. ue(TOC_DOMAIN ~= "" and (toc .. "/") or "/")
   local function nav(href, label, key)
     local cls = active == key and ' class="active"' or ''
     return '<a href="' .. href .. '"' .. cls .. '>' .. label .. '</a>'
