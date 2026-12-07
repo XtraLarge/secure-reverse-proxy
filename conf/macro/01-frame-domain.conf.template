@@ -58,6 +58,12 @@ MacroIgnoreEmptyArgs
     LuaScope server
     LuaMapHandler /extcheck /var/www/html/toc.lua handle
     DirectoryIndex toc.lua
+    # /var/www/html also holds the admin scripts. This vhost only asks for any valid
+    # user (and nothing at all from internal networks), so every other script is
+    # refused here; the scripts check the host name themselves as well.
+    <LocationMatch "(?i)^/+(?!toc\.lua$)[^?]*\.lua(/|$)">
+      Require all denied
+    </LocationMatch>
   </VirtualHost>
 
   # LOGOUT vhost — handles OIDC backchannel logout and user-facing logout page
@@ -288,7 +294,7 @@ MacroIgnoreEmptyArgs
     # "/" and "/geolock.lua" while blocking all other files in the document root.
     <LocationMatch "^/(geolock\.lua)?$">
       AuthType openid-connect
-      Require claim "preferred_username~^(?i)$(ADMINUSER)$"
+      Require claim "preferred_username~(?i)^($(ADMINUSER))$"
     </LocationMatch>
     <Location ${OIDC_REDIRECT_PATH}>
       AuthType openid-connect

@@ -198,6 +198,14 @@ input[type=password]:focus{border-color:#4466aa}
 ]]
 
 function handle(r)
+  -- These scripts share /var/www/html with toc.lua. Only run on the vhost whose
+  -- access rules were written for them, whatever a vhost's handler mapping says.
+  if not (r.hostname or ""):lower():match("^geolock%.") and not (r.hostname or ""):lower():match("^admin%.") then
+    r.status = 403
+    r.content_type = "text/plain"
+    r:puts("Forbidden")
+    return apache2.OK
+  end
   local configured = (read_file(PIN_FILE) or ""):match("^[0-9a-f]+")
   local failures   = get_failures()
   local locked     = failures >= MAX_FAIL
