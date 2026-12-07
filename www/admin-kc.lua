@@ -861,6 +861,14 @@ local function reject_foreign_write(r, user)
 end
 
 function handle(r)
+  -- These scripts share /var/www/html with toc.lua. Only run on the vhost whose
+  -- access rules were written for them, whatever a vhost's handler mapping says.
+  if not (r.hostname or ""):lower():match("^admin%.") then
+    r.status = 403
+    r.content_type = "text/plain"
+    r:puts("Forbidden")
+    return apache2.OK
+  end
   -- Domain of THIS request (admin.<domain>): with several domains the startup guess
   -- (OIDC_COOKIE_DOMAIN / first sites/*.conf) pointed TOC/logout links at the wrong domain.
   do
