@@ -1211,6 +1211,35 @@ else
     fail "[47] macro sets X-Forwarded-Host (backends get it twice)"
 fi
 
+echo "[48] admin scripts do not run on the toc vhost, geolock rule is grouped, session cookies are stripped"
+T48="$(docker run --rm "${BASE_ARGS[@]}" --entrypoint sh "$IMAGE" -c '
+  M=/etc/apache2/macro
+  grep -q "(?!toc" $M/01-frame-domain.conf* && echo toc-deny
+  grep -q "preferred_username~(?i)^(\$(ADMINUSER))\\$" $M/01-frame-domain.conf.template && echo geolock-group
+  [ "$(grep -c "Auth|IAM-Admin" $M/05-common.conf)" = 2 ] && echo cookie-strip
+  for f in admin admin-kc geolock; do grep -q "Only run on the vhost" /var/www/html/$f.lua && echo guard-$f; done' 2>/dev/null | tr '\n' ' ')"
+if [ "$T48" = "toc-deny geolock-group cookie-strip guard-admin guard-admin-kc guard-geolock " ]; then
+    pass "[48] toc deny rule, grouped geolock rule, cookie strip and host guards present"
+else
+    fail "[48] missing: got '$T48'"
+fi
+T48B="$(docker run --rm --entrypoint sh "$IMAGE" -c 'cat > /tmp/h.lua <<EOF
+apache2 = { OK = 0 }
+local function req(host) return { method = "GET", hostname = host, headers_in = {}, subprocess_env = {}, out = {},
+  puts = function(self, s) self.out[#self.out + 1] = s end, parseargs = function() return {}, {} end } end
+for _, f in ipairs({ "admin", "admin-kc", "geolock" }) do
+  dofile("/var/www/html/" .. f .. ".lua")
+  local r = req("toc.example.com"); handle(r)
+  io.write(f, "=", tostring(r.status), ":", table.concat(r.out), " ")
+end
+EOF
+cd /tmp && lua5.4 h.lua' 2>&1 | tail -1)"
+if [ "$T48B" = "admin=403:Forbidden admin-kc=403:Forbidden geolock=403:Forbidden " ]; then
+    pass "[48b] admin.lua, admin-kc.lua and geolock.lua answer 403 on a foreign host"
+else
+    fail "[48b] scripts ran on a foreign host: $T48B"
+fi
+
 echo ""
 echo "============================================"
 echo "Results: $PASS passed, $FAIL failed"
