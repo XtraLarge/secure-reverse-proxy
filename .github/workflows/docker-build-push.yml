@@ -93,8 +93,10 @@ jobs:
       - name: Verify pushed image has no pending security updates
         if: github.event_name != 'pull_request'
         env:
-          IMAGE: ghcr.io/${{ github.repository_owner }}/secure-reverse-proxy@${{ steps.build.outputs.digest }}
+          DIGEST: ${{ steps.build.outputs.digest }}
         run: |
+          # Registry paths must be lowercase (owner is "XtraLarge").
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/secure-reverse-proxy@${DIGEST}"
           docker pull --platform linux/amd64 "$IMAGE"
           docker run --rm --platform linux/amd64 --entrypoint sh "$IMAGE" -c '
             set -e
