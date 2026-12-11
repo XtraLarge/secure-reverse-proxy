@@ -170,10 +170,12 @@ _doh_ip() {
   done
   return 1
 }
-declare -A DOMPUB
+declare -A DOMPUB DOMTRIED
 for spec in "${SPECS[@]}"; do
   dom="${spec##*;}"
   [ -n "${DOMPUB[$dom]:-}" ] && continue
+  [ -n "${DOMTRIED[$dom]:-}" ] && continue   # DoH je Domain nur einmal pro Lauf versuchen
+  DOMTRIED[$dom]=1
   case "$dom" in *[!A-Za-z0-9.-]*|'') continue ;; esac
   for host in "$dom" "${spec%%;*}"; do
     ip="$(getent ahostsv4 "$host" 2>/dev/null | awk '{print $1; exit}')"
