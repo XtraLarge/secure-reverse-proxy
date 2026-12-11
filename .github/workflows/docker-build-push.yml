@@ -9,10 +9,20 @@ on:
   pull_request:
     branches:
       - master
+  # Daily rebuild so security fixes from the Debian security archive reach the
+  # image without a code change. Deploying the image is NOT part of this job.
+  schedule:
+    - cron: "23 2 * * *" # 02:23 UTC
+  # Manual rebuild, e.g. right after a security advisory.
+  workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-and-push:
@@ -37,6 +47,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Scheduled and manual builds always build from scratch. Other builds
+      # refresh the package layer at least once per UTC day.
+      - name: Decide cache policy
+        id: policy
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "no_cache=true" >> "$GITHUB_OUTPUT"
+            echo "apt_refresh=$(date -u +%Y-%m-%d)-run${{ github.run_id }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "no_cache=false" >> "$GITHUB_OUTPUT"
+            echo "apt_refresh=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Extract metadata (tags and labels)
         id: meta
         uses: docker/metadata-action@v5.7.0
@@ -50,12 +73,38 @@ jobs:
             type=sha,prefix=sha-
 
       - name: Build and push Docker image
+        id: build
         uses: docker/build-push-action@v6.15.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
+          pull: true
+          no-cache: ${{ steps.policy.outputs.no_cache == 'true' }}
+          build-args: |
+            APT_REFRESH=${{ steps.policy.outputs.apt_refresh }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Fails the run if the pushed image still has pending security updates,
+      # i.e. the package layer was stale. Shows the Apache version in the log.
+      - name: Verify pushed image has no pending security updates
+        if: github.event_name != 'pull_request'
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/secure-reverse-proxy@${{ steps.build.outputs.digest }}
+        run: |
+          docker pull --platform linux/amd64 "$IMAGE"
+          docker run --rm --platform linux/amd64 --entrypoint sh "$IMAGE" -c '
+            set -e
+            dpkg-query -W -f "apache2 \${Version}\n" apache2
+            apt-get update -qq
+            pending=$(apt list --upgradable 2>/dev/null | grep -- "-security" || true)
+            if [ -n "$pending" ]; then
+              echo "::error::Pending security updates in image:"
+              echo "$pending"
+              exit 1
+            fi
+            echo "No pending security updates."
+          '
