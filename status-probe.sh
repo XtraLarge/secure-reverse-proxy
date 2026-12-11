@@ -31,8 +31,15 @@ mkdir -p -m 0700 "$PRIV_DIR" 2>/dev/null || true
 LOCK="$PRIV_DIR/status.lock"
 SITES_DIR=/etc/apache2/sites
 PORT=443
-MAXTIME=5
+MAXTIME="${STATUS_MAXTIME:-5}"
 PARALLEL=10
+# DNS-over-HTTPS-Abfragen für die öffentliche IP ({name} wird ersetzt). Nötig, wenn das
+# interne DNS die Domain per Wildcard auf den Proxy zeigt (dann gibt es intern keine
+# öffentliche IP mehr). Überschreibbar für Tests.
+# Standard getrennt halten: eine '}' aus '{name}' im ${VAR:-...}-Ausdruck würde ihn beenden.
+DOH_DEFAULT='https://cloudflare-dns.com/dns-query?name={name}&type=A https://dns.google/resolve?name={name}&type=A'
+DOH_URLS="${STATUS_DOH_URLS:-$DOH_DEFAULT}"
+PUBIP_CACHE_MIN=60
 
 mkdir -p "$OUTDIR" 2>/dev/null || true
 
@@ -88,6 +95,12 @@ probe_one() {
 
   # EXTERN: über öffentliche IP der Domain (immun gegen interne Pins), MIT Zertprüfung
   local r_ext code_ext redir_ext
+  # Ohne öffentliche IP NICHT über das Standard-DNS prüfen: das ist intern der
+  # Split-DNS-Pfad und würde "extern ok" vortäuschen.
+  if [ -z "$pubip" ]; then
+    printf '%s\t%s\t%s\t%s\t%s\n' "$host" "$intern" "unknown" "$code_int" "noip"
+    return 0
+  fi
   r_ext="$(do_curl "$host" "$pubip")"
   code_ext="${r_ext%% *}"
   redir_ext="${r_ext#* }"
@@ -137,22 +150,49 @@ mapfile -t SPECS < <(
   } | sort -u
 )
 
-# Öffentliche IP je Domain ermitteln. Zuerst die Hauptdomain selbst: Bei Split-DNS
-# zeigen die Site-Namen intern auf den Proxy, die Hauptdomain bleibt öffentlich.
-# Danach die Site-Namen (private/gepinnte IPs werden ignoriert).
+# Öffentliche IP je Domain ermitteln. Zuerst über das normale DNS (Hauptdomain, dann
+# Site-Name; private/gepinnte IPs werden ignoriert). Liefert das nichts Öffentliches –
+# etwa weil intern ein Wildcard *.domain auf den Proxy zeigt –, dann per DNS-over-HTTPS
+# bei einem öffentlichen Resolver (Ergebnis PUBIP_CACHE_MIN Minuten zwischengespeichert).
 _is_public() {
-  case "$1" in 10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|127.*|'') return 1 ;; esac
+  case "$1" in 10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|127.*|0.*|169.254.*|'') return 1 ;; esac
+  [[ "$1" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || return 1
   return 0
 }
-declare -A DOMPUB
+_doh_ip() {
+  local name="$1" tpl url ip tpls
+  read -ra tpls <<< "$DOH_URLS"     # kein Glob auf '?' in den URLs
+  for tpl in "${tpls[@]}"; do
+    url="${tpl//\{name\}/$name}"
+    ip="$(curl -s --max-time 4 -H 'accept: application/dns-json' "$url" 2>/dev/null \
+          | grep -oE '"data" *: *"[0-9]{1,3}(\.[0-9]{1,3}){3}"' | head -1 | grep -oE '[0-9]{1,3}(\.[0-9]{1,3}){3}')"
+    if _is_public "$ip"; then echo "$ip"; return 0; fi
+  done
+  return 1
+}
+declare -A DOMPUB DOHTRIED
 for spec in "${SPECS[@]}"; do
   dom="${spec##*;}"
   [ -n "${DOMPUB[$dom]:-}" ] && continue
+  case "$dom" in *[!A-Za-z0-9.-]*|'') continue ;; esac
+  # Normales DNS je Site (billig) ...
   for host in "$dom" "${spec%%;*}"; do
     ip="$(getent ahostsv4 "$host" 2>/dev/null | awk '{print $1; exit}')"
     if _is_public "$ip"; then DOMPUB[$dom]="$ip"; break; fi
   done
+  [ -n "${DOMPUB[$dom]:-}" ] && continue
+  # ... DNS-over-HTTPS aber nur einmal je Domain und Lauf (Timeouts summieren sich sonst)
+  [ -n "${DOHTRIED[$dom]:-}" ] && continue
+  DOHTRIED[$dom]=1
+  cache="$PRIV_DIR/pubip.$dom"
+  if [ -n "$(find "$cache" -mmin -"$PUBIP_CACHE_MIN" 2>/dev/null)" ] && _is_public "$(cat "$cache" 2>/dev/null)"; then
+    DOMPUB[$dom]="$(cat "$cache")"
+  elif ip="$(_doh_ip "$dom")"; then
+    DOMPUB[$dom]="$ip"; printf '%s\n' "$ip" > "$cache" 2>/dev/null || true
+  fi
 done
+PUBINFO=""
+for dom in "${!DOMPUB[@]}"; do PUBINFO="$PUBINFO $dom=${DOMPUB[$dom]}"; done
 
 # Probe-Specs mit Public-IP anreichern: "host;macro;pubip"
 PROBESPECS=()
@@ -162,7 +202,7 @@ for spec in "${SPECS[@]}"; do
 done
 
 {
-  printf '# generated %s  self=%s  entries=%s\n' "$(date -Is)" "$SELF_IP" "${#PROBESPECS[@]}"
+  printf '# generated %s  self=%s  entries=%s  pub=%s\n' "$(date -Is)" "$SELF_IP" "${#PROBESPECS[@]}" "${PUBINFO# }"
   if [ "${#PROBESPECS[@]}" -gt 0 ]; then
     printf '%s\n' "${PROBESPECS[@]}" \
       | xargs -P "$PARALLEL" -I{} bash -c 'probe_one "$1" "$2"' _ {} "$SELF_IP" \
