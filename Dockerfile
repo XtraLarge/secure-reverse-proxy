@@ -4,7 +4,14 @@ LABEL org.opencontainers.image.title="secure-reverse-proxy"
 LABEL org.opencontainers.image.description="Apache reverse proxy with mod_auth_openidc, mod_macro, GeoIP and Redis session cache"
 LABEL org.opencontainers.image.source="https://github.com/XtraLarge/secure-reverse-proxy"
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Cache buster for the package layer. CI passes a new value at least once a day
+# (and on scheduled/manual builds), so security updates from the Debian
+# security archive are not hidden behind a cached apt layer.
+ARG APT_REFRESH=unset
+
+RUN echo "apt refresh: ${APT_REFRESH}" \
+    && apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends \
     tini \
     apache2 \
     libapache2-mod-auth-openidc \
