@@ -36,7 +36,9 @@ PARALLEL=10
 # DNS-over-HTTPS-Abfragen für die öffentliche IP ({name} wird ersetzt). Nötig, wenn das
 # interne DNS die Domain per Wildcard auf den Proxy zeigt (dann gibt es intern keine
 # öffentliche IP mehr). Überschreibbar für Tests.
-DOH_URLS="${STATUS_DOH_URLS:-https://cloudflare-dns.com/dns-query?name={name}&type=A https://dns.google/resolve?name={name}&type=A}"
+# Standard getrennt halten: eine '}' aus '{name}' im ${VAR:-...}-Ausdruck würde ihn beenden.
+DOH_DEFAULT='https://cloudflare-dns.com/dns-query?name={name}&type=A https://dns.google/resolve?name={name}&type=A'
+DOH_URLS="${STATUS_DOH_URLS:-$DOH_DEFAULT}"
 PUBIP_CACHE_MIN=60
 
 mkdir -p "$OUTDIR" 2>/dev/null || true
