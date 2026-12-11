@@ -1243,7 +1243,7 @@ fi
 echo ""
 echo "[49] status-probe: external check never falls back to internal DNS"
 # Internal DNS pins the domain to a private IP (like an internal wildcard to the proxy).
-PROBE_ARGS=(--add-host test.example.com:10.9.9.9 -e STATUS_MAXTIME=1)
+PROBE_ARGS=(--add-host test.example.com:10.0.0.9 -e STATUS_MAXTIME=1)
 probe_tab() {   # $1 = DoH URL template; prints status.tab
     docker run --rm "${BASE_ARGS[@]}" "${PROBE_ARGS[@]}" -e STATUS_DOH_URLS="$1" --entrypoint bash "$IMAGE" -c '
         printf "%s" "{\"Status\":0,\"Answer\":[{\"name\":\"test.example.com.\",\"type\":1,\"TTL\":60,\"data\":\"192.0.2.10\"}]}" > /tmp/doh-test.example.com.json
