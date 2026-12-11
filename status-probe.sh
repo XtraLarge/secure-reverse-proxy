@@ -170,18 +170,20 @@ _doh_ip() {
   done
   return 1
 }
-declare -A DOMPUB DOMTRIED
+declare -A DOMPUB DOHTRIED
 for spec in "${SPECS[@]}"; do
   dom="${spec##*;}"
   [ -n "${DOMPUB[$dom]:-}" ] && continue
-  [ -n "${DOMTRIED[$dom]:-}" ] && continue   # DoH je Domain nur einmal pro Lauf versuchen
-  DOMTRIED[$dom]=1
   case "$dom" in *[!A-Za-z0-9.-]*|'') continue ;; esac
+  # Normales DNS je Site (billig) ...
   for host in "$dom" "${spec%%;*}"; do
     ip="$(getent ahostsv4 "$host" 2>/dev/null | awk '{print $1; exit}')"
     if _is_public "$ip"; then DOMPUB[$dom]="$ip"; break; fi
   done
   [ -n "${DOMPUB[$dom]:-}" ] && continue
+  # ... DNS-over-HTTPS aber nur einmal je Domain und Lauf (Timeouts summieren sich sonst)
+  [ -n "${DOHTRIED[$dom]:-}" ] && continue
+  DOHTRIED[$dom]=1
   cache="$PRIV_DIR/pubip.$dom"
   if [ -n "$(find "$cache" -mmin -"$PUBIP_CACHE_MIN" 2>/dev/null)" ] && _is_public "$(cat "$cache" 2>/dev/null)"; then
     DOMPUB[$dom]="$(cat "$cache")"
