@@ -1241,6 +1241,31 @@ else
 fi
 
 echo ""
+echo "[49] status-probe: external check never falls back to internal DNS"
+# Internal DNS pins the domain to a private IP (like an internal wildcard to the proxy).
+PROBE_ARGS=(--add-host test.example.com:10.0.0.9 -e STATUS_MAXTIME=1)
+probe_tab() {   # $1 = DoH URL template; prints status.tab
+    docker run --rm "${BASE_ARGS[@]}" "${PROBE_ARGS[@]}" -e STATUS_DOH_URLS="$1" --entrypoint bash "$IMAGE" -c '
+        printf "%s" "{\"Status\":0,\"Answer\":[{\"name\":\"test.example.com.\",\"type\":1,\"TTL\":60,\"data\":\"192.0.2.10\"}]}" > /tmp/doh-test.example.com.json
+        /usr/local/bin/status-probe.sh; cat /run/apache-proxy/status.tab' 2>/dev/null
+}
+T49A="$(probe_tab 'file:///nonexistent-{name}.json')"
+N49A="$(printf '%s\n' "$T49A" | grep -vc '^#' || true)"
+U49A="$(printf '%s\n' "$T49A" | awk -F'\t' '!/^#/ && $3=="unknown" && $5=="noip"' | wc -l)"
+if [ "$N49A" -gt 0 ] && [ "$U49A" = "$N49A" ]; then
+    pass "[49a] no public IP -> all $N49A entries extern=unknown/noip (no probe via internal DNS)"
+else
+    fail "[49a] expected extern=unknown/noip for all entries: $(printf '%s\n' "$T49A" | head -4)"
+fi
+T49B="$(probe_tab 'file:///tmp/doh-{name}.json')"
+if printf '%s\n' "$T49B" | head -1 | grep -q 'pub=test.example.com=192.0.2.10' \
+   && ! printf '%s\n' "$T49B" | awk -F'\t' '!/^#/ {print $5}' | grep -q noip; then
+    pass "[49b] public IP taken from DNS-over-HTTPS when internal DNS is private"
+else
+    fail "[49b] DoH fallback not used: $(printf '%s\n' "$T49B" | head -3)"
+fi
+
+echo ""
 echo "============================================"
 echo "Results: $PASS passed, $FAIL failed"
 echo "============================================"
