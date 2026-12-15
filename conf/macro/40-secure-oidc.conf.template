@@ -9,7 +9,7 @@
 #   ${OIDC_REMOTE_USER_CLAIM}           Claim mapped to REMOTE_USER
 #   ${OIDC_SCOPE}                       OAuth2 scopes (must include "openid")
 #   ${OIDC_REDIRECT_PATH}               OIDC redirect URI path (no real content)
-#   ${OIDC_DEFAULT_LOGOUT_URL}          Post-logout redirect URL
+#   ${OIDC_VHOST_LOGOUT_URL}            Post-logout redirect URL (default: logout.$(DOMAINNAME), per domain)
 #   ${OIDC_COOKIE_DOMAIN}               Base domain for session cookies
 #   ${REDIS_HOST}                       Redis hostname
 #   ${REDIS_PORT}                       Redis port
@@ -79,7 +79,9 @@
   <IfDefine !ADMIN_CONFIGTEST>
     Include /etc/apache2/conf-runtime/oidc-passphrase.conf
   </IfDefine>
-  OIDCDefaultLoggedOutURL         ${OIDC_DEFAULT_LOGOUT_URL}
+  # Per domain unless OIDC_DEFAULT_LOGOUT_URL is set (see entrypoint): the IdP only
+  # accepts a post-logout target of the client's own domain.
+  OIDCDefaultLoggedOutURL         ${OIDC_VHOST_LOGOUT_URL}
 
   # Session cookie domain matches the vhost domain (macro parameter).
   # This allows Domain_Init to work for any domain without OIDCCookieDomain

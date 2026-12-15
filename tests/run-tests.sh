@@ -1266,6 +1266,45 @@ else
 fi
 
 echo ""
+echo "[50] logout: post-logout target per domain unless OIDC_DEFAULT_LOGOUT_URL is set"
+# Cookie domain differs from the site domain, so a fixed (cookie-domain) target is visible.
+LO_ARGS=()
+for a in "${BASE_ARGS[@]}"; do
+    case "$a" in OIDC_COOKIE_DOMAIN=*|OIDC_DEFAULT_LOGOUT_URL=*) LO_ARGS+=("${a%%=*}=example.com") ;; *) LO_ARGS+=("$a") ;; esac
+done
+lo_run() {   # $@ = extra docker args; sets LO_R ("<status> <location>") and LO_ADMIN
+    local cid
+    LO_R=""; LO_ADMIN=""
+    cid="$(docker run -d "${LO_ARGS[@]}" -e OIDC_CALLBACK_HOST=auth "$@" "$IMAGE")"
+    if cb_wait "$cid"; then
+        LO_R="$(cb_req "$cid" auth.test.example.com '/protected?logout=')"
+        LO_ADMIN="$(docker exec "$cid" grep -h OIDCDefaultLoggedOutURL /etc/apache2/conf-runtime/iam-admin-oidc.conf 2>/dev/null || true)"
+    else
+        LO_R="container did not come up: $(docker logs "$cid" 2>&1 | tail -3)"
+    fi
+    docker rm -f "$cid" >/dev/null 2>&1 || true
+}
+lo_run
+R50A="$LO_R"
+if [ "$R50A" = "302 https://logout.test.example.com/help?text=Logout%20successful!" ]; then
+    pass "[50a] unset: logout returns to logout.<site domain>"
+else
+    fail "[50a] unexpected answer: $R50A"
+fi
+if printf '%s' "$LO_ADMIN" | grep -q 'https://logout.example.com/help'; then
+    pass "[50b] iam admin console keeps the cookie-domain target"
+else
+    fail "[50b] admin target: $LO_ADMIN"
+fi
+lo_run -e OIDC_DEFAULT_LOGOUT_URL=https://bye.test.example.com/fixed
+R50C="$LO_R"
+if [ "$R50C" = "302 https://bye.test.example.com/fixed" ]; then
+    pass "[50c] set: fixed target used unchanged"
+else
+    fail "[50c] unexpected answer: $R50C"
+fi
+
+echo ""
 echo "============================================"
 echo "Results: $PASS passed, $FAIL failed"
 echo "============================================"
