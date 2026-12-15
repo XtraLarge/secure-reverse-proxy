@@ -76,6 +76,17 @@ if [[ -n "${OIDC_CALLBACK_HOST}" ]]; then
 fi
 export HTTPS_PORT="${HTTPS_PORT:-443}"
 [[ "${HTTPS_PORT}" == "443" ]] && export HTTPS_PORT_SUFFIX="" || export HTTPS_PORT_SUFFIX=":${HTTPS_PORT}"
+# Post-logout target of the OIDC vhosts. Unset: every domain returns to its own
+# logout.<domain> help page ($(DOMAINNAME) is expanded by mod_macro in OIDCBASE).
+# One fixed target for all domains breaks the IdP logout for the other domains:
+# Keycloak rejects a post_logout_redirect_uri outside the client's own domain, so
+# the session there was never ended. Set: used unchanged for all domains.
+if [[ -n "${OIDC_DEFAULT_LOGOUT_URL:-}" ]]; then
+    export OIDC_VHOST_LOGOUT_URL="${OIDC_DEFAULT_LOGOUT_URL}"
+else
+    export OIDC_VHOST_LOGOUT_URL='https://logout.$(DOMAINNAME)'"${HTTPS_PORT_SUFFIX}"'/help?text=Logout%20successful!'
+fi
+# iam.<cookie domain> admin console (written below, not a macro): cookie domain.
 export OIDC_DEFAULT_LOGOUT_URL="${OIDC_DEFAULT_LOGOUT_URL:-https://logout.${OIDC_COOKIE_DOMAIN}${HTTPS_PORT_SUFFIX}/help?text=Logout%20successful!}"
 export APACHE_SERVER_NAME="${APACHE_SERVER_NAME:-localhost}"
 
@@ -612,6 +623,7 @@ SUBST_VARS='${OIDC_PROVIDER_METADATA_URL}'\
 '${OIDC_REDIRECT_PATH}'\
 '${HTTPS_PORT_SUFFIX}'\
 '${OIDC_DEFAULT_LOGOUT_URL}'\
+'${OIDC_VHOST_LOGOUT_URL}'\
 '${OIDC_COOKIE_DOMAIN}'\
 '${REDIS_HOST}'\
 '${REDIS_PORT}'\
