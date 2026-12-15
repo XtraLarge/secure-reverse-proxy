@@ -157,7 +157,7 @@ nie in git eingecheckt.
 | `OIDC_REMOTE_USER_CLAIM` | — | `email` | Claim, der als `REMOTE_USER` gesetzt wird |
 | `OIDC_REDIRECT_PATH` | — | `/protected` | OIDC-Callback-Pfad |
 | `OIDC_CALLBACK_HOST` | — | — | Zentraler OIDC-Rücksprung pro Domain, z. B. `auth` → `https://auth.<domain>/protected`. Leer: eine Redirect-URI je vhost. Siehe [Zentraler OIDC-Rücksprung](#zentraler-oidc-rücksprung) |
-| `OIDC_DEFAULT_LOGOUT_URL` | — | automatisch | Weiterleitungsziel nach dem Logout |
+| `OIDC_DEFAULT_LOGOUT_URL` | — | automatisch | Weiterleitungsziel nach dem Logout. Nicht gesetzt: jede Domain kehrt zu ihrem eigenen `logout.<domain>` zurück (nötig bei mehreren Domains, der IdP lehnt fremde Domains ab). Gesetzt: ein festes Ziel für alle Domains |
 | `OIDC_CRYPTO_PASSPHRASE` | — | automatisch | Schlüssel für die Session-Verschlüsselung; ohne Angabe automatisch erzeugt und täglich rotiert |
 | `OIDC_PROVIDER_TOKEN_ENDPOINT_AUTH` | — | `client_secret_basic` | Authentifizierung am Token-Endpunkt |
 
