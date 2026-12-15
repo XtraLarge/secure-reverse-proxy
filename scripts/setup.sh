@@ -255,7 +255,7 @@ OIDC_CRYPTO_PASSPHRASE=${OIDC_CRYPTO_PASSPHRASE}
 
 # ── Session & Cookie ──────────────────────────────────────────────────────────
 OIDC_COOKIE_DOMAIN=${DOMAIN}
-OIDC_DEFAULT_LOGOUT_URL=https://logout.${DOMAIN}${PORT_SUFFIX}/help?text=Logout%20successful!
+# OIDC_DEFAULT_LOGOUT_URL unset: each domain returns to logout.<domain>
 OIDC_REDIRECT_PATH=/protected
 HTTPS_PORT=${HTTPS_PORT}
 

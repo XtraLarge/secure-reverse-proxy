@@ -156,7 +156,7 @@ Copy `.env.example` to `.env` and fill in your values.
 | `OIDC_REMOTE_USER_CLAIM` | — | `email` | Claim mapped to `REMOTE_USER` |
 | `OIDC_REDIRECT_PATH` | — | `/protected` | OIDC callback path |
 | `OIDC_CALLBACK_HOST` | — | — | Central OIDC callback host per domain, e.g. `auth` → `https://auth.<domain>/protected`. Empty: one redirect URI per vhost. See [Central OIDC callback](#central-oidc-callback) |
-| `OIDC_DEFAULT_LOGOUT_URL` | — | auto | Post-logout redirect URL |
+| `OIDC_DEFAULT_LOGOUT_URL` | — | auto | Post-logout redirect URL. Unset: each domain returns to its own `logout.<domain>` (required with several domains, the IdP rejects other domains). Set: one fixed target for all domains |
 | `OIDC_CRYPTO_PASSPHRASE` | — | auto-generated | Session encryption key; auto-generated and rotated daily if not set |
 | `OIDC_PROVIDER_TOKEN_ENDPOINT_AUTH` | — | `client_secret_basic` | Token endpoint auth method |
 
