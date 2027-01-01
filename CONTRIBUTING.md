@@ -5,8 +5,8 @@
 Dies ist ein **öffentliches** Repository. Interne Netz- und Hostnamen gehören
 nicht hierher. Verboten sind insbesondere:
 
-- interne IP-Bereiche `10.10.x.x` <!-- naming-guard:allow -->
-- interne Hostnamen / lokale Domains `*.fritz.box` <!-- naming-guard:allow -->
+- interne (private) IP-Adressen und -Bereiche der eigenen Infrastruktur
+- interne Hostnamen und lokale Router- oder Heimnetz-Domains
 - die interne Organisations-Domain `example.org` <!-- naming-guard:allow -->
 
 Verwende stattdessen Platzhalter (`example.net`, `<host>`).
